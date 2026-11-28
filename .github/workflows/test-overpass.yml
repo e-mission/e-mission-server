@@ -25,6 +25,25 @@ jobs:
       env:
         GEOFABRIK_OVERPASS_KEY: '${{ secrets.GEOFABRIK_OVERPASS_KEY }}'
       run: |
-        echo Testing overpass!
+        echo Testing overpass API calls!
         chmod +x emission/individual_tests/setup_and_test_integration.sh
         ./emission/individual_tests/setup_and_test_integration.sh emission/individual_tests/TestOverpass.py
+
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+    - name: Install and start MongoDB
+      uses: supercharge/mongodb-github-action@1.12.1
+      with:
+        mongodb-version: 8.0.19
+    - name: Run one real pipeline test
+      env:
+        GEOFABRIK_OVERPASS_KEY: '${{ secrets.GEOFABRIK_OVERPASS_KEY }}'
+        OVERPASS_MOCK: 'false'
+        USE_HINTS: 'True'
+      run: |
+        echo Testing one, randomly chosen, real pipeline run with real overpass calls!
+        chmod +x emission/individual_tests/setup_and_test_integration.sh
+        ./emission/individual_tests/setup_and_test_integration.sh emission/individual_tests/TestRandomRealTest.py

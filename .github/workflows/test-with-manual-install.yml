@@ -28,6 +28,7 @@ jobs:
         os: [ubuntu-latest]
     env:
       USE_HINTS: True
+      OVERPASS_MOCK: 'true'
 
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
