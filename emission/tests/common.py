@@ -213,6 +213,12 @@ def runIntakePipeline(uuid):
 def mockOverpass(testCase):
     from unittest.mock import patch
 
+    enabled = os.environ.get("OVERPASS_MOCK", "true").lower()
+    if enabled not in ("true", "false"):
+        raise ValueError("OVERPASS_MOCK must be true or false")
+    if enabled == "false":
+        return
+
     overpass_patcher = patch(
         "emission.analysis.classification.inference.mode.rule_engine.enetm.get_stops_near",
         return_value=[])
