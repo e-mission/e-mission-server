@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock, patch
 
 import emission.net.ext_service.transit_matching.match_stops as match_stops
@@ -8,23 +8,37 @@ from emission.tests.overpass_mock import OverpassMock
 
 
 class TestOverpassMock(unittest.TestCase):
+    def assert_status_times(self, lines):
+        current = datetime.strptime(
+            lines[1], "Current time: %Y-%m-%dT%H:%M:%SZ"
+        ).replace(tzinfo=timezone.utc)
+        for offset in (1, 2):
+            slot = (current + timedelta(seconds=offset)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            self.assertEqual(lines[4 + offset],
+                             f"Slot available after: {slot} in {offset} seconds.")
+        return current
+
     def test_status_uses_current_utc_time_for_slot_availability(self):
+        before = datetime.now(timezone.utc).replace(microsecond=0)
+        lines = OverpassMock(None).get("api/status").text.splitlines()
+        after = datetime.now(timezone.utc).replace(microsecond=0)
+        current = self.assert_status_times(lines)
+        self.assertLessEqual(before, current)
+        self.assertLessEqual(current, after)
+
+    def test_status_times_handle_year_rollover(self):
+        now = datetime.now(timezone.utc)
+        first_time = datetime(now.year, 12, 31, 23, 59, 59, 500000, tzinfo=timezone.utc)
+        second_time = first_time + timedelta(seconds=6)
         with patch("emission.tests.overpass_mock.datetime", wraps=datetime) as clock:
-            clock.now.side_effect = [
-                datetime(2026, 12, 31, 23, 59, 59, 500000, tzinfo=timezone.utc),
-                datetime(2027, 1, 1, 0, 0, 5, tzinfo=timezone.utc),
-            ]
+            clock.now.side_effect = [first_time, second_time]
             mock = OverpassMock(None)
             first = mock.get("api/status").text.splitlines()
             second = mock.get("api/status").text.splitlines()
 
         self.assertEqual(clock.now.call_args_list, [unittest.mock.call(timezone.utc)] * 2)
-        self.assertEqual(first[1], "Current time: 2026-12-31T23:59:59Z")
-        self.assertEqual(first[5], "Slot available after: 2027-01-01T00:00:00Z in 1 seconds.")
-        self.assertEqual(first[6], "Slot available after: 2027-01-01T00:00:01Z in 2 seconds.")
-        self.assertEqual(second[1], "Current time: 2027-01-01T00:00:05Z")
-        self.assertEqual(second[5], "Slot available after: 2027-01-01T00:00:06Z in 1 seconds.")
-        self.assertEqual(second[6], "Slot available after: 2027-01-01T00:00:07Z in 2 seconds.")
+        self.assertEqual(self.assert_status_times(first), first_time.replace(microsecond=0))
+        self.assertEqual(self.assert_status_times(second), second_time.replace(microsecond=0))
 
     def test_retry_uses_status_wait_then_succeeds(self):
         with patch.object(OverpassMock, "call_count", 0), \
