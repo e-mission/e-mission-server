@@ -8,6 +8,10 @@ from emission.tests.overpass_mock import OverpassMock
 
 
 class TestOverpassMock(unittest.TestCase):
+    def setUp(self):
+        for name in ("call_count", "success_count", "failure_count", "status_count", "retry_count"):
+            self.enterContext(patch.object(OverpassMock, name, 0))
+
     def assert_status_times(self, lines):
         current = datetime.strptime(
             lines[1], "Current time: %Y-%m-%dT%H:%M:%SZ"
@@ -49,6 +53,29 @@ class TestOverpassMock(unittest.TestCase):
             self.assertEqual(match_stops.get_public_transit_stops(1, 2, 3, 4), [])
             self.assertEqual(OverpassMock.call_count, 2)
             match_stops.time.sleep.assert_called_once_with(1)
+            self.assertEqual(OverpassMock.success_count, 1)
+            self.assertEqual(OverpassMock.failure_count, 1)
+            self.assertEqual(OverpassMock.status_count, 1)
+            self.assertEqual(OverpassMock.retry_count, 1)
+            OverpassMock.report_calls_since(0, 0)
+
+    def test_report_rejects_missing_pipeline_calls_and_retries(self):
+        with self.assertRaisesRegex(AssertionError, "no Overpass mock calls"):
+            OverpassMock.report_calls_since(0, 0)
+        OverpassMock.call_count = 1
+        with self.assertRaisesRegex(AssertionError, "no successful"):
+            OverpassMock.report_calls_since(0, 0)
+        OverpassMock.success_count = 1
+        with self.assertRaisesRegex(AssertionError, "no Overpass mock calls"):
+            OverpassMock.report_calls_since(1, 0)
+        with self.assertRaisesRegex(AssertionError, "no successful"):
+            OverpassMock.report_calls_since(0, 1)
+        for missing in ("failure_count", "status_count", "retry_count"):
+            with self.subTest(missing=missing):
+                with patch.multiple(OverpassMock, failure_count=1, status_count=1, retry_count=1):
+                    setattr(OverpassMock, missing, 0)
+                    with self.assertRaisesRegex(AssertionError, "retry calls"):
+                        OverpassMock.report_calls_since(0, 0)
 
     def test_flag_defaults_to_mock(self):
         with patch.dict("os.environ", {}, clear=True):

@@ -19,11 +19,21 @@ import emission.core.wrapper.entry as ecwe
 import emission.tests.common as etc
 import emission.pipeline.intake_stage as epi
 import emission.core.wrapper.modeprediction as ecwm
+from emission.tests.overpass_mock import OverpassMock
 
 # Our testing imports
 import emission.tests.storageTests.analysis_ts_common as etsa
 
 class TestSectionQueries(unittest.TestCase):
+    overpass_start = None
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls.overpass_start is not None:
+            start = cls.overpass_start
+            cls.overpass_start = None
+            OverpassMock.report_calls_since(*start)
+
     def setUp(self):
         etc.mockOverpass(self)
         self.testUserId = uuid.uuid3(uuid.NAMESPACE_URL, "mailto:test@test.me")
@@ -72,6 +82,9 @@ class TestSectionQueries(unittest.TestCase):
         self.assertEqual([entry.data for entry in ret_arr_list], ret_arr_time)
 
     def testCleaned2InferredSectionList(self):
+        import emission.net.ext_service.transit_matching.match_stops as match_stops
+        if isinstance(match_stops.requests, OverpassMock):
+            type(self).overpass_start = (OverpassMock.call_count, OverpassMock.success_count)
 
         # Running the pipeline for the two user datasets
         epi.run_intake_pipeline_for_user(self.testUUID1)
