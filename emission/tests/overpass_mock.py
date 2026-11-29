@@ -1,5 +1,6 @@
 import json
 import random
+from datetime import datetime, timedelta, timezone
 
 
 class OverpassMock:
@@ -17,13 +18,17 @@ class OverpassMock:
         return _Response(200, '{"elements": []}')
 
     def get(self, url):
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        current_time = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+        first_slot = (now + timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        second_slot = (now + timedelta(seconds=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
         return _Response(
             200,
-            "Connected as: test\nCurrent time: 2026-01-01T00:00:00Z\n"
+            f"Connected as: test\nCurrent time: {current_time}\n"
             "Rate limit: 2\nCurrently running queries:\n"
             "0 slots available now.\n"
-            "Slot available after: 2026-01-01T00:00:01Z in 1 seconds.\n"
-            "Slot available after: 2026-01-01T00:00:02Z in 2 seconds.\n",
+            f"Slot available after: {first_slot} in 1 seconds.\n"
+            f"Slot available after: {second_slot} in 2 seconds.\n",
         )
 
 
