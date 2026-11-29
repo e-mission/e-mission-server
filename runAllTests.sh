@@ -6,4 +6,4 @@ set -e
 # + ./runAllTests.sh
 # rm: missing operand
 # Try `rm --help' for more information.
-PYTHONPATH=. python -m unittest discover -v -s emission/tests -p Test*;
+PYTHONPATH=. python -m emission.tests.overpass_guard discover -v -s emission/tests -p Test*;
