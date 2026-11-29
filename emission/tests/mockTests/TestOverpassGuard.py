@@ -1,6 +1,7 @@
 import http.client
 import io
 import os
+import sys
 import unittest
 import urllib.request
 from unittest.mock import Mock, patch
@@ -42,8 +43,12 @@ class TestOverpassGuard(unittest.TestCase):
                 tunnel.set_tunnel("guard.example")
                 with self.assertRaises(AssertionError):
                     tunnel.request("GET", "/api/status")
+                with self.assertRaises(AssertionError):
+                    http.client.HTTPConnection("proxy.example").request(
+                        "CONNECT", "guard.example:443")
         self.assertEqual(send.call_count, 1)
-        self.assertEqual(guard.attempts, ["sub.guard.example", "guard.example", "guard.example"])
+        self.assertEqual(guard.attempts,
+                         ["sub.guard.example", "guard.example", "guard.example", "guard.example"])
 
     def test_overpass_host_matching(self):
         guard = OverpassNetworkGuard()
@@ -79,6 +84,15 @@ class TestOverpassGuard(unittest.TestCase):
             main()
         run.assert_called_once_with(module=None)
         guard.assert_not_called()
+
+    def test_runner_preserves_no_tests_exit_code(self):
+        result = Mock(testsRun=0, skipped=[], wasSuccessful=Mock(return_value=True))
+        with patch.dict(os.environ, {"OVERPASS_MOCK": "true"}), \
+                patch("emission.tests.overpass_guard.unittest.main", return_value=Mock(result=result)), \
+                patch.object(sys.modules["unittest.main"], "_NO_TESTS_EXITCODE", 5, create=True):
+            with self.assertRaises(SystemExit) as exit_code:
+                main()
+        self.assertEqual(exit_code.exception.code, 5)
 
     def test_invalid_flag_is_rejected(self):
         with patch.dict(os.environ, {"OVERPASS_MOCK": "invalid"}):

@@ -1,5 +1,6 @@
 import http.client
 import os
+import sys
 import threading
 import unittest
 import urllib.request
@@ -50,7 +51,8 @@ class OverpassNetworkGuard:
 
         @wraps(putrequest)
         def guarded_putrequest(connection, method, url, *args, **kwargs):
-            self.check(urlsplit(url).hostname or connection._tunnel_host or connection.host)
+            target = urlsplit("//" + url).hostname if method.upper() == "CONNECT" else urlsplit(url).hostname
+            self.check(target or connection._tunnel_host or connection.host)
             return putrequest(connection, method, url, *args, **kwargs)
 
         self.patches.enter_context(patch.object(requests.sessions.Session, "send", guarded_send))
@@ -80,6 +82,9 @@ def main():
         print("Verified: no real Overpass requests were attempted.")
     if guard.attempts or not program.result.wasSuccessful():
         raise SystemExit(1)
+    no_tests_exit = getattr(sys.modules["unittest.main"], "_NO_TESTS_EXITCODE", None)
+    if no_tests_exit is not None and program.result.testsRun == 0 and not program.result.skipped:
+        raise SystemExit(no_tests_exit)
 
 
 if __name__ == "__main__":
