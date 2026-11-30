@@ -211,13 +211,21 @@ def runIntakePipeline(uuid):
     eaurs.get_and_store_pipeline_dependent_user_stats(uuid, "analysis/composite_trip")
 
 def mockOverpass(testCase):
+    from types import SimpleNamespace
     from unittest.mock import patch
+    import emission.net.ext_service.transit_matching.match_stops as match_stops
+    from emission.tests.overpass_mock import OverpassMock
 
-    overpass_patcher = patch(
-        "emission.analysis.classification.inference.mode.rule_engine.enetm.get_stops_near",
-        return_value=[])
-    overpass_patcher.start()
-    testCase.addCleanup(overpass_patcher.stop)
+    enabled = os.environ.get("OVERPASS_MOCK", "true").lower()
+    if enabled not in ("true", "false"):
+        raise ValueError("OVERPASS_MOCK must be true or false")
+    if enabled == "false":
+        return
+
+    testCase.enterContext(patch.object(
+        match_stops, "requests", OverpassMock(match_stops.requests.exceptions, match_stops.url)))
+    testCase.enterContext(patch.object(
+        match_stops, "time", SimpleNamespace(sleep=lambda seconds: None)))
 
 def configLogging():
     """
