@@ -1,7 +1,7 @@
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, call, patch
 
 import emission.analysis.classification.inference.mode.rule_engine as rule_engine
 import emission.core.wrapper.entry as entry
@@ -28,7 +28,7 @@ class TestOverpassMock(unittest.TestCase):
 
     def test_status_uses_current_utc_time_for_slot_availability(self):
         before = datetime.now(timezone.utc).replace(microsecond=0)
-        lines = OverpassMock(None).get("api/status").text.splitlines()
+        lines = OverpassMock(None, match_stops.url).get(match_stops.url + "api/status").text.splitlines()
         after = datetime.now(timezone.utc).replace(microsecond=0)
         current = self.assert_status_times(lines)
         self.assertLessEqual(before, current)
@@ -40,9 +40,9 @@ class TestOverpassMock(unittest.TestCase):
         second_time = first_time + timedelta(seconds=6)
         with patch("emission.tests.overpass_mock.datetime", wraps=datetime) as clock:
             clock.now.side_effect = [first_time, second_time]
-            mock = OverpassMock(None)
-            first = mock.get("api/status").text.splitlines()
-            second = mock.get("api/status").text.splitlines()
+            mock = OverpassMock(None, match_stops.url)
+            first = mock.get(match_stops.url + "api/status").text.splitlines()
+            second = mock.get(match_stops.url + "api/status").text.splitlines()
 
         self.assertEqual(clock.now.call_args_list, [unittest.mock.call(timezone.utc)] * 2)
         self.assertEqual(self.assert_status_times(first), first_time.replace(microsecond=0))
@@ -51,10 +51,20 @@ class TestOverpassMock(unittest.TestCase):
     def test_retry_uses_status_wait_then_succeeds(self):
         with patch.object(OverpassMock, "call_count", 0), \
                 patch.object(OverpassMock, "failure_calls", {1}), \
-                patch.dict("os.environ", {"OVERPASS_MOCK": "true"}):
+                patch.dict("os.environ", {"OVERPASS_MOCK": "true"}), \
+                patch.object(match_stops, "url", "https://overpass.example/custom/"):
             etc.mockOverpass(self)
+            requests = match_stops.requests
+            calls = Mock()
+            calls.attach_mock(self.enterContext(patch.object(requests, "post", wraps=requests.post)), "post")
+            calls.attach_mock(self.enterContext(patch.object(requests, "get", wraps=requests.get)), "get")
             match_stops.time.sleep = Mock()
             stops = match_stops.get_public_transit_stops(1, 2, 3, 4)
+            self.assertEqual(calls.mock_calls, [
+                call.post(match_stops.url + "api/interpreter", data=ANY),
+                call.get(match_stops.url + "api/status"),
+                call.post(match_stops.url + "api/interpreter", data=ANY),
+            ])
             self.assertEqual(len(stops), 1)
             self.assertEqual(stops[0].id, 1001)
             self.assertEqual(stops[0].routes[0].id, 2001)
@@ -67,6 +77,20 @@ class TestOverpassMock(unittest.TestCase):
             self.assertEqual(OverpassMock.status_count, 1)
             self.assertEqual(OverpassMock.retry_count, 1)
             OverpassMock.report_calls_since(0, 0)
+
+    def test_rejects_wrong_endpoints(self):
+        base = "https://overpass.example/custom/"
+        mock = OverpassMock(None, base)
+        for url in (base + "api/status", "https://other.example/api/interpreter"):
+            with self.subTest(method="post", url=url):
+                with self.assertRaisesRegex(AssertionError, "Unexpected Overpass POST endpoint"):
+                    mock.post(url, data="")
+        for url in (base + "api/interpreter", "https://other.example/api/status"):
+            with self.subTest(method="get", url=url):
+                with self.assertRaisesRegex(AssertionError, "Unexpected Overpass GET endpoint"):
+                    mock.get(url)
+        self.assertEqual(OverpassMock.call_count, 0)
+        self.assertEqual(OverpassMock.status_count, 0)
 
     def test_successful_stops_populate_bus_prediction(self):
         with patch.object(OverpassMock, "failure_calls", set()), \

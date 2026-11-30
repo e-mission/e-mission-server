@@ -223,7 +223,7 @@ def mockOverpass(testCase):
         return
 
     testCase.enterContext(patch.object(
-        match_stops, "requests", OverpassMock(match_stops.requests.exceptions)))
+        match_stops, "requests", OverpassMock(match_stops.requests.exceptions, match_stops.url)))
     testCase.enterContext(patch.object(
         match_stops, "time", SimpleNamespace(sleep=lambda seconds: None)))
 

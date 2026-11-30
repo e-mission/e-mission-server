@@ -12,11 +12,14 @@ class OverpassMock:
     status_count = 0
     retry_count = 0
 
-    def __init__(self, exceptions):
+    def __init__(self, exceptions, base_url):
         self.exceptions = exceptions
+        self.base_url = base_url
         self.retry_pending = False
 
     def post(self, url, data):
+        if url != self.base_url + "api/interpreter":
+            raise AssertionError("Unexpected Overpass POST endpoint")
         type(self).call_count += 1
         if self.retry_pending:
             type(self).retry_count += 1
@@ -35,6 +38,8 @@ class OverpassMock:
         ]}))
 
     def get(self, url):
+        if url != self.base_url + "api/status":
+            raise AssertionError("Unexpected Overpass GET endpoint")
         type(self).status_count += 1
         now = datetime.now(timezone.utc).replace(microsecond=0)
         current_time = now.strftime("%Y-%m-%dT%H:%M:%SZ")
