@@ -1,7 +1,11 @@
 import unittest
+import uuid
 from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock, patch
 
+import emission.analysis.classification.inference.mode.rule_engine as rule_engine
+import emission.core.wrapper.entry as entry
+import emission.core.wrapper.modeprediction as modeprediction
 import emission.net.ext_service.transit_matching.match_stops as match_stops
 import emission.tests.common as etc
 from emission.tests.overpass_mock import OverpassMock
@@ -50,7 +54,12 @@ class TestOverpassMock(unittest.TestCase):
                 patch.dict("os.environ", {"OVERPASS_MOCK": "true"}):
             etc.mockOverpass(self)
             match_stops.time.sleep = Mock()
-            self.assertEqual(match_stops.get_public_transit_stops(1, 2, 3, 4), [])
+            stops = match_stops.get_public_transit_stops(1, 2, 3, 4)
+            self.assertEqual(len(stops), 1)
+            self.assertEqual(stops[0].id, 1001)
+            self.assertEqual(stops[0].routes[0].id, 2001)
+            self.assertEqual(stops[0].routes[0].tags.route, "bus")
+            self.assertEqual(match_stops.get_predicted_transit_mode(stops, stops), ["bus"])
             self.assertEqual(OverpassMock.call_count, 2)
             match_stops.time.sleep.assert_called_once_with(1)
             self.assertEqual(OverpassMock.success_count, 1)
@@ -58,6 +67,34 @@ class TestOverpassMock(unittest.TestCase):
             self.assertEqual(OverpassMock.status_count, 1)
             self.assertEqual(OverpassMock.retry_count, 1)
             OverpassMock.report_calls_since(0, 0)
+
+    def test_successful_stops_populate_bus_prediction(self):
+        with patch.object(OverpassMock, "failure_calls", set()), \
+                patch.dict("os.environ", {"OVERPASS_MOCK": "true"}), \
+                patch.object(rule_engine.eac, "get_config", return_value={"section.startStopRadius": 100}):
+            etc.mockOverpass(self)
+            user_id = uuid.uuid4()
+            section = entry.Entry.create_entry(user_id, "analysis/cleaned_section", {
+                "trip_id": "test-trip",
+                "start_loc": {"type": "Point", "coordinates": [1, 2]},
+                "end_loc": {"type": "Point", "coordinates": [3, 4]},
+                "start_ts": 1, "end_ts": 2,
+                "start_fmt_time": "start", "end_fmt_time": "end",
+                "sensed_mode": 0,
+            }, create_id=True)
+            pipeline = rule_engine.RuleEngineModeInferencePipeline()
+            pipeline.user_id = user_id
+            pipeline.ts = Mock()
+            pipeline.toPredictSections = [section]
+            pipeline.predictedProb = pipeline.predictModesStep()
+            self.assertEqual(pipeline.predictedProb, [{"BUS": 1}])
+            pipeline.savePredictionsStep()
+            prediction = pipeline.ts.insert_data.call_args.args[2]
+            inferred_section = pipeline.ts.insert.call_args.args[0]
+            self.assertEqual(prediction["predicted_mode_map"], {"BUS": 1})
+            self.assertEqual(inferred_section.data.sensed_mode, modeprediction.PredictedModeTypes.BUS)
+            self.assertEqual(inferred_section.data.cleaned_section, section.get_id())
+            self.assertEqual(OverpassMock.success_count, 2)
 
     def test_report_rejects_missing_pipeline_calls_and_retries(self):
         with self.assertRaisesRegex(AssertionError, "no Overpass mock calls"):

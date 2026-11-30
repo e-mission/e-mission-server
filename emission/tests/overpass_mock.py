@@ -26,7 +26,13 @@ class OverpassMock:
             return _Response(429, "Too Many Requests")
         self.retry_pending = False
         type(self).success_count += 1
-        return _Response(200, '{"elements": []}')
+        return _Response(200, json.dumps({"elements": [
+            {"type": "node", "id": 1001, "lat": 0, "lon": 0,
+             "tags": {"highway": "bus_stop"}},
+            {"type": "relation", "id": 2001,
+             "tags": {"type": "route", "route": "bus", "ref": "test"},
+             "members": [{"type": "node", "ref": 1001, "role": "stop"}]},
+        ]}))
 
     def get(self, url):
         type(self).status_count += 1
