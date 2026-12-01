@@ -109,6 +109,8 @@ class TestOverpassMock(unittest.TestCase):
                 "sensed_mode": 0,
             }, create_id=True)
             pipeline = rule_engine.RuleEngineModeInferencePipeline()
+            post = self.enterContext(patch.object(
+                match_stops.requests, "post", wraps=match_stops.requests.post))
             pipeline.user_id = user_id
             pipeline.ts = Mock()
             pipeline.toPredictSections = [section]
@@ -121,7 +123,6 @@ class TestOverpassMock(unittest.TestCase):
             self.assertEqual(inferred_section.data.sensed_mode, modeprediction.PredictedModeTypes.BUS)
             self.assertEqual(inferred_section.data.cleaned_section, section.get_id())
             self.assertEqual(OverpassMock.success_count, 2)
-            post = match_stops.requests.post
             self.assertIn('[date:"2024-01-02T03:04:05Z"]',
                           post.call_args_list[0].kwargs["data"])
             self.assertIn('[date:"2024-01-02T04:04:05Z"]',
