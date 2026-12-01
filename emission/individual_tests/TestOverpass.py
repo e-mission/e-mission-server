@@ -1,6 +1,9 @@
 from builtins import *
 import unittest
+import re
+import json
 import os
+import time
 import requests
 import emission.net.ext_service.transit_matching.match_stops as enetm
 import logging
@@ -54,6 +57,55 @@ class OverpassTest(unittest.TestCase):
         actual_result = enetm.get_predicted_transit_mode(stop1, stop2)
         expected_result = ['train', 'train']
         self.assertEqual(actual_result, expected_result)
+
+    def test_rate_limit_response_format(self):
+        status_url = "https://lz4.overpass-api.de/api/status"
+        headers = {
+            'Accept': 'application/json',
+            'Content-Type': 'text/plain',
+            'User-Agent': 'PAWS (nlr.gov)',  
+            'Referer': 'http://nlr.gov/openpath' 
+        }
+        max_retries = 20
+        for retry_count in range(max_retries + 1):
+            print(f"About to make retry call {retry_count} to URL {status_url=}")
+            status = requests.get(status_url, headers=headers)
+            if status.status_code != 502:
+                break
+            if retry_count == max_retries:
+                self.fail(f"Still receiving HTTP 502 after {max_retries} retries: {status.text}")
+            sleep_secs = 30 ** retry_count
+            print(f"About to sleep for {sleep_secs} seconds due to HTTP 502, attempt {retry_count}")
+            time.sleep(sleep_secs)
+
+        self.assertNotEqual(status.status_code, 406, status.text)
+        self.assertEqual(status.status_code, 200, status.text)
+        slots_match = re.search(r"(?m)^[ \t]*(\d+)[ \t]+slots? available now\b", status.text)
+        print(f"From status response {status.text}, we get {slots_match=}")
+        self.assertIsNotNone(slots_match, status.text)
+
+        request_count = int(slots_match.group(1)) + 5
+        print(f"That maps to {request_count=}")
+
+        query = '[out:json][timeout:15];node(39.740,-105.169,39.741,-105.168);out;'
+
+        def request_once(request_index):
+            response = requests.post(
+                enetm.url + "api/interpreter", data=query, timeout=30)
+            print(f"For call {request_index}, response = {response.text[:100]}...")
+            return response
+
+        responses = list(map(request_once, range(request_count)))
+
+        for i, response in enumerate(responses):
+            print(f"Response {i}: {response.text[:100]}...")
+            # self.assertIn(response.status_code, (200, 429), response.text)
+            if response.status_code == 429:
+                print(f"Rate limited on request {i}")
+                print(f"Response text: {response.text}")
+                # TODO: verify that ths is the same format as the mock response
+            else:
+                print(f"Request {i} succeeded with status code {response.status_code} and {len(response.json())} matches")
 
 if __name__ == '__main__':
     unittest.main()
