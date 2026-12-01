@@ -1,0 +1,31 @@
+name: overpass-pipeline-monthly
+
+on:
+  pull_request:
+    branches:
+      - 'overpass-integration-checks*'
+  schedule:
+    - cron: '15 6 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+    - uses: actions/checkout@v7
+    - name: Install and start MongoDB
+      uses: supercharge/mongodb-github-action@1.12.1
+      with:
+        mongodb-version: 8.0.19
+    - name: Run all live pipeline tests
+      env:
+        GEOFABRIK_OVERPASS_KEY: '${{ secrets.GEOFABRIK_OVERPASS_KEY }}'
+        OVERPASS_MOCK: 'false'
+        USE_HINTS: 'True'
+      run: |
+        chmod +x emission/individual_tests/setup_and_test_integration.sh
+        ./emission/individual_tests/setup_and_test_integration.sh emission/tests/analysisTests/intakeTests/TestPipelineRealData.py
