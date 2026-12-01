@@ -59,12 +59,14 @@ class TestOverpassMock(unittest.TestCase):
             calls.attach_mock(self.enterContext(patch.object(requests, "post", wraps=requests.post)), "post")
             calls.attach_mock(self.enterContext(patch.object(requests, "get", wraps=requests.get)), "get")
             match_stops.time.sleep = Mock()
-            stops = match_stops.get_public_transit_stops(1, 2, 3, 4)
+            stops = match_stops.get_public_transit_stops(1, 2, 3, 4, 0)
             self.assertEqual(calls.mock_calls, [
                 call.post(match_stops.url + "api/interpreter", data=ANY),
                 call.get(match_stops.url + "api/status"),
                 call.post(match_stops.url + "api/interpreter", data=ANY),
             ])
+            self.assertIn('[date:"1970-01-01T00:00:00Z"]',
+                          calls.post.call_args_list[0].kwargs["data"])
             self.assertEqual(len(stops), 1)
             self.assertEqual(stops[0].id, 1001)
             self.assertEqual(stops[0].routes[0].id, 2001)
@@ -102,7 +104,7 @@ class TestOverpassMock(unittest.TestCase):
                 "trip_id": "test-trip",
                 "start_loc": {"type": "Point", "coordinates": [1, 2]},
                 "end_loc": {"type": "Point", "coordinates": [3, 4]},
-                "start_ts": 1, "end_ts": 2,
+                "start_ts": 1704164645, "end_ts": 1704168245,
                 "start_fmt_time": "start", "end_fmt_time": "end",
                 "sensed_mode": 0,
             }, create_id=True)
@@ -119,6 +121,31 @@ class TestOverpassMock(unittest.TestCase):
             self.assertEqual(inferred_section.data.sensed_mode, modeprediction.PredictedModeTypes.BUS)
             self.assertEqual(inferred_section.data.cleaned_section, section.get_id())
             self.assertEqual(OverpassMock.success_count, 2)
+            post = match_stops.requests.post
+            self.assertIn('[date:"2024-01-02T03:04:05Z"]',
+                          post.call_args_list[0].kwargs["data"])
+            self.assertIn('[date:"2024-01-02T04:04:05Z"]',
+                          post.call_args_list[1].kwargs["data"])
+
+    def test_historical_query_uses_utc_and_rejects_invalid_templates_or_timestamps(self):
+        with patch.object(match_stops, "make_request_and_catch", return_value=[]) as request:
+            match_stops.get_public_transit_stops(1, 2, 3, 4, 1704189845)
+        self.assertIn('[date:"2024-01-02T10:04:05Z"]', request.call_args.args[0])
+
+        with patch.object(match_stops, "query_string", "[out:json];node({bbox});out;"):
+            with self.assertRaisesRegex(ValueError, "must include a {timestamp} placeholder"):
+                match_stops.get_public_transit_stops(1, 2, 3, 4, 0)
+
+        for timestamp in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(timestamp=timestamp):
+                with self.assertRaisesRegex(ValueError, "Invalid Overpass query timestamp"):
+                    match_stops.get_public_transit_stops(1, 2, 3, 4, timestamp)
+        with self.assertRaises(TypeError):
+            match_stops.get_public_transit_stops(1, 2, 3, 4, None)
+        with self.assertRaises(TypeError):
+            match_stops.get_public_transit_stops(1, 2, 3, 4, "not-a-timestamp")
+        with self.assertRaises((OverflowError, OSError, ValueError)):
+            match_stops.get_public_transit_stops(1, 2, 3, 4, 1e30)
 
     def test_report_rejects_missing_pipeline_calls_and_retries(self):
         with self.assertRaisesRegex(AssertionError, "no Overpass mock calls"):

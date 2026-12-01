@@ -31,7 +31,7 @@ class OverpassTest(unittest.TestCase):
     def test_overpass(self):
         r_gfbk = requests.get(self.gfbk_url_base)
         r_public = requests.get(self.public_url_base)
-        
+
         if r_gfbk.status_code == 200 and r_public.status_code == 200:
             print("requests successful!")
             r_gfbk_len, r_public_len = len(r_gfbk.json()), len(r_public.json())
@@ -41,7 +41,7 @@ class OverpassTest(unittest.TestCase):
 
     #Test utilizes the functions get_stops_near, get_public_transit_stops, and make_request_and_catch.  
     def test_get_stops_near(self):
-        actual_result = enetm.get_stops_near(loc1, 150.0)[0]['routes'][0]['tags']
+        actual_result = enetm.get_stops_near(loc1, 150.0, 1466510400)[0]['routes'][0]['tags']
         print(f"Received result {actual_result}")
         # This will probably fail once the name changes in OSM, but RTD hasn't even changed the name of the stop yet so it may be a while
         # I say let's just let that happen - it's proof that the tests are working!
@@ -52,8 +52,8 @@ class OverpassTest(unittest.TestCase):
     #Get_stops_near generates two stops from the given coordinates.
     # Get_predicted_transit_mode finds a common route between them (train).
     def test_get_predicted_transit_mode(self):
-        stop1 = enetm.get_stops_near(loc2, 400.0)
-        stop2 = enetm.get_stops_near(loc3, 400.0)
+        stop1 = enetm.get_stops_near(loc2, 400.0, 1466510400)
+        stop2 = enetm.get_stops_near(loc3, 400.0, 1466510400)
         actual_result = enetm.get_predicted_transit_mode(stop1, stop2)
         expected_result = ['train', 'train']
         self.assertEqual(actual_result, expected_result)
@@ -87,7 +87,7 @@ class OverpassTest(unittest.TestCase):
         request_count = int(slots_match.group(1)) + 5
         print(f"That maps to {request_count=}")
 
-        query = '[out:json][timeout:15];node(39.740,-105.169,39.741,-105.168);out;'
+        query = '[out:json][timeout:15][date:"2016-06-21T12:00:00Z"];node(39.740,-105.169,39.741,-105.168);out;'
 
         def request_once(request_index):
             response = requests.post(
