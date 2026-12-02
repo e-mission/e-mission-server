@@ -1,4 +1,4 @@
-[out:json][timeout:25];
+[out:json][timeout:25][date:"{timestamp}"];
 (
   node["highway"="bus_stop"]({bbox});
   node["railway"="station"]({bbox});
