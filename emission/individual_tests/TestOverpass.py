@@ -23,29 +23,47 @@ class OverpassTest(unittest.TestCase):
         # Un-comment the two lines below to print debug logs.
         # loglevel = logging.DEBUG
         # logging.basicConfig(level=loglevel)
-        sample_data = '[out:json][bbox];way[amenity=parking];out;&bbox=-122.1111238,37.4142118,-122.1055791,37.4187945'
-        call_base = 'api/interpreter?data='
-        self.public_url_base = 'https://lz4.overpass-api.de/'+ call_base + sample_data
-        self.gfbk_url_base = 'https://overpass.geofabrik.de/' + GEOFABRIK_OVERPASS_KEY + '/' + call_base + sample_data
+        self.parking_query = '[out:json];way[amenity=parking](39.745,-105.01,39.76,-104.99);out ids;'
+        call_base = 'api/interpreter'
+        self.public_url_base = 'https://lz4.overpass-api.de/' + call_base
+        self.gfbk_url_base = 'https://overpass.geofabrik.de/' + GEOFABRIK_OVERPASS_KEY + '/' + call_base
 
     def test_overpass(self):
-        r_gfbk = requests.get(self.gfbk_url_base)
-        r_public = requests.get(self.public_url_base)
-
-        if r_gfbk.status_code == 200 and r_public.status_code == 200:
-            print("requests successful!")
-            r_gfbk_len, r_public_len = len(r_gfbk.json()), len(r_public.json())
-            self.assertEqual(r_gfbk_len, r_public_len)
-        else:
-            print("status_gfbk", r_gfbk.status_code, type(r_gfbk.status_code), "status_public", r_public.status_code)
+        headers = {
+            "Accept": "application/json",
+            "User-Agent": "PAWS (nlr.gov)",
+            "Referer": "http://nlr.gov/openpath",
+        }
+        params = {"data": self.parking_query}
+        r_gfbk = requests.get(self.gfbk_url_base, params=params, headers=headers)
+        self.assertEqual(r_gfbk.status_code, 200, r_gfbk.text)
+        gfbk_elements = r_gfbk.json()["elements"]
+        gfbk_way_ids = {
+            element["id"] for element in gfbk_elements if element["type"] == "way"
+        }
+        print(f"Parking way IDs: {sorted(gfbk_way_ids)}")
+        r_public = requests.get(self.public_url_base, params=params, headers=headers)
+        self.assertEqual(r_public.status_code, 200, r_public.text)
+        public_elements = r_public.json()["elements"]
+        public_way_ids = {
+            element["id"] for element in public_elements if element["type"] == "way"
+        }
+        self.assertTrue(gfbk_way_ids, "Current map returned no parking ways")
+        self.assertEqual(gfbk_way_ids, public_way_ids)
 
     #Test utilizes the functions get_stops_near, get_public_transit_stops, and make_request_and_catch.  
     def test_get_stops_near(self):
-        actual_result = enetm.get_stops_near(loc1, 150.0)[0]['routes'][0]['tags']
-        print(f"Received result {actual_result}")
-        # This will probably fail once the name changes in OSM, but RTD hasn't even changed the name of the stop yet so it may be a while
-        # I say let's just let that happen - it's proof that the tests are working!
-        # tests failed! OSM was finally updated! Fixing...
+        # Current OSM edits can change these tags; update expectations after review.
+        stops = enetm.get_stops_near(loc1, 150.0)
+        actual_result = next(
+            (
+                route["tags"]
+                for stop in stops
+                for route in stop["routes"]
+                if route["tags"].get("ref") == "125"
+            ),
+            None,
+        )
         expected_result = {'description': 'RTD Route 125: Red Rocks College','from': 'National Renewable Energy Lab', 'name': 'Red Rocks College', 'network': 'RTD', 'network:wikidata': 'Q7309183', 'network:wikipedia': 'en:Regional Transportation District', 'operator:short': 'RTD', 'operator': 'Regional Transportation District', 'public_transport:version': '1', 'ref': '125', 'route': 'bus', 'to': 'Red Rocks College', 'type': 'route'}
         self.assertEqual(expected_result, actual_result)
    
@@ -109,4 +127,3 @@ class OverpassTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
-
