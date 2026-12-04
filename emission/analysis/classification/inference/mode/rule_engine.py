@@ -5,6 +5,7 @@ import copy
 import emission.storage.timeseries.abstract_timeseries as esta
 import emission.storage.decorations.analysis_timeseries_queries as esda
 import emission.storage.pipeline_queries as epq
+import emission.core.get_database as edb
 
 import emission.analysis.config as eac
 import emission.analysis.intake.domain_assumptions as eaid
@@ -82,6 +83,16 @@ class RuleEngineModeInferencePipeline:
         return predictedProb
 
     def savePredictionsStep(self):
+        section_ids = [section.get_id() for section in self.toPredictSections]
+        # A reset can reprocess boundary sections whose previous inferences remain.
+        edb.get_analysis_timeseries_db().delete_many({
+            "user_id": self.user_id,
+            "$or": [
+                {"metadata.key": "inference/prediction", "data.section_id": {"$in": section_ids}},
+                {"metadata.key": "analysis/inferred_section", "data.cleaned_section": {"$in": section_ids}},
+            ],
+        })
+
         for i, currProb in enumerate(self.predictedProb):
             currSectionEntry = self.toPredictSections[i]
             currSection = currSectionEntry.data
