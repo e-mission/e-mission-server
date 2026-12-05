@@ -125,21 +125,9 @@ class TestPipeline(unittest.TestCase):
     # our simple static model has two results
     self.assertEqual(self.pipeline.predictedProb.shape[1], 2)
 
-    # I know this from looking at the output for this small dataset
-    # self.assertAlmostEqual(self.pipeline.predictedProb[0,0], 0.9, places=3)
-    self.assertEqual(self.pipeline.predictedProb[0,0], 0.7)
-    self.assertTrue(round(self.pipeline.predictedProb[0,1],2) == 0.3 or 
-        round(self.pipeline.predictedProb[0,1],2) == 0.3,
-        "predictedProb[0,1] = %s, with rounding = %s" % (self.pipeline.predictedProb[0,1],
-            round(self.pipeline.predictedProb[0,1])))
-    self.assertTrue(round(self.pipeline.predictedProb[2,0],2) == 0.2 or
-        round(self.pipeline.predictedProb[2,0],2) == 0.2,
-        "predictedProb[2,0] = %s, with rounding = %s" % (self.pipeline.predictedProb[2,0],
-            round(self.pipeline.predictedProb[2,0])))
-    self.assertTrue(round(self.pipeline.predictedProb[2,1],2) == 0.8 or
-        round(self.pipeline.predictedProb[2,1],2) == 0.8,
-        "predictedProb[2,1] = %s, with rounding = %s" % (self.pipeline.predictedProb[2,1],
-            round(self.pipeline.predictedProb[2,1])))
+    # Expected probabilities from the regenerated static model and this dataset.
+    np.testing.assert_allclose(self.pipeline.predictedProb[0], [0.57, 0.43])
+    np.testing.assert_allclose(self.pipeline.predictedProb[2], [0.15, 0.85])
 
   def testConvertPredictedProbToMap(self):
     self.testPredictedProb()
@@ -150,7 +138,7 @@ class TestPipeline(unittest.TestCase):
     currProb = self.pipeline.convertPredictedProbToMap(uniqueModes,
         self.pipeline.predictedProb[2])
 
-    self.assertEqual(currProb, {'WALKING': 0.2, 'BUS': 0.8})
+    self.assertEqual(currProb, {'WALKING': 0.15, 'BUS': 0.85})
 
   def testSavePredictionsStep(self):
     self.testPredictedProb()
@@ -162,11 +150,11 @@ class TestPipeline(unittest.TestCase):
         self.assertIsNotNone(predicted_mode)
         if i == 0:
             self.assertEqual(predicted_mode.data["predicted_mode_map"],
-                {'WALKING': 0.7, 'BUS': 0.3})
+                {'WALKING': 0.57, 'BUS': 0.43})
 
         if i == 2:
             self.assertEqual(predicted_mode.data["predicted_mode_map"],
-                {'WALKING': 0.2, 'BUS': 0.8})
+                {'WALKING': 0.15, 'BUS': 0.85})
 
   def testEntirePipeline(self):
     self.pipeline.user_id = self.testUUID
@@ -177,11 +165,11 @@ class TestPipeline(unittest.TestCase):
         self.assertIsNotNone(predicted_mode)
         if i == 0:
             self.assertEqual(predicted_mode.data["predicted_mode_map"],
-                {'WALKING': 0.7, 'BUS': 0.3})
+                {'WALKING': 0.57, 'BUS': 0.43})
 
         if i == 2:
             self.assertEqual(predicted_mode.data["predicted_mode_map"],
-                {'WALKING': 0.2, 'BUS': 0.8})
+                {'WALKING': 0.15, 'BUS': 0.85})
 
   def testAirOverrideHack(self):
     self.testPredictedProb()
@@ -198,7 +186,7 @@ class TestPipeline(unittest.TestCase):
 
         if i == 0:
             self.assertEqual(predicted_mode.data["predicted_mode_map"],
-                {'WALKING': 0.7, 'BUS': 0.3})
+                {'WALKING': 0.57, 'BUS': 0.43})
             self.assertEqual(ise.data.sensed_mode, ecwm.PredictedModeTypes.WALKING)
 
         if i == 1:
@@ -208,7 +196,7 @@ class TestPipeline(unittest.TestCase):
 
         if i == 2:
             self.assertEqual(predicted_mode.data["predicted_mode_map"],
-                {'WALKING': 0.2, 'BUS': 0.8})
+                {'WALKING': 0.15, 'BUS': 0.85})
             self.assertEqual(ise.data.sensed_mode, ecwm.PredictedModeTypes.BUS)
 
         if i == 3:
