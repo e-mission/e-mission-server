@@ -16,7 +16,7 @@ def read_data(user):
 def filter_data(trips,radius):
     non_empty_trips = [t for t in trips if t["data"]["user_input"] != {}]
     non_empty_trips_df = pd.DataFrame(t["data"]["user_input"] for t in non_empty_trips)
-    valid_trips_df = non_empty_trips_df.dropna(axis=0, how='any', thresh=None, subset=None, inplace=False)
+    valid_trips_df = non_empty_trips_df.dropna(axis=0, how='any')
     valid_trips_idx_ls = valid_trips_df.index.tolist()
     valid_trips = [non_empty_trips[i]for i in valid_trips_idx_ls]
 
