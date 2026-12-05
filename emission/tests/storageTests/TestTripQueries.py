@@ -488,7 +488,7 @@ class TestTripQueries(unittest.TestCase):
         logging.debug("Testing concat with one dataframe empty and forced index")
         labeled_df = all_df[all_df.mc == 100].reindex(all_df.index)
         inferred_df = all_df[all_df.mc == 30]
-        labeled_df.dropna('index', how="all", inplace=True)
+        labeled_df.dropna(axis='index', how="all", inplace=True)
         naive_concat = pd.concat([labeled_df, inferred_df], axis=0)
         logging.debug(naive_concat)
         correct_concat = naive_concat.reindex(all_df.index)
