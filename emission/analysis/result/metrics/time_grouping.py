@@ -134,7 +134,7 @@ def adjust_for_user_inputs_if_needed(section_df):
             # the concat will end up with additional rows
             # see TestMetricsConfirmedTripsPandas.testPandasConcatModeConfirm
             adjusted_df.reset_index(inplace=True)
-            dummy_col = pd.Series([np.NaN] * len(adjusted_df), name="mode_confirm")
+            dummy_col = pd.Series([np.nan] * len(adjusted_df), name="mode_confirm")
             adjusted_df = pd.concat([adjusted_df, dummy_col],
                 axis = 1, copy=True)
         # pandas ignores NaN entries while grouping

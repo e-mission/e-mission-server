@@ -203,6 +203,65 @@ bower.
 
 ## Deployment: ##
 ----------
+### Upgrading legacy mode inference models
+
+The pandas 3 environment uses scikit-learn 1.8.0. Legacy `seed_model.json`
+files serialized with older scikit-learn versions may not load; serialized
+models are not guaranteed to be compatible across versions. Deployments using
+the legacy random-forest inference pipeline should back up their existing model
+and retrain it with their own labeled data in the upgraded environment before
+enabling that pipeline. With the appropriate MongoDB and configuration in place,
+run `./e-mission-py.bash bin/analysis/create_static_model.py` from the repository
+root. This overwrites `seed_model.json`; validate the resulting predictions before
+deployment. The script uses the legacy Stage_Sections and backup training data.
+If suitable training data is unavailable, retain the previous environment until
+a compatible model can be produced.
+
+The bundled seed is regenerated from test data and is not a substitute for a
+production-trained model. `bin/deploy/model_copy.py` overwrites `seed_model.json`
+with that test seed and should not be run over a production model.
+
+### Regenerating the legacy test seed
+
+The checked-in `emission/tests/data/seed_model_from_test_data.json` was generated
+with Python 3.11, NumPy 2.3.5, scikit-learn 1.8.0 and the other dependencies in
+`setup/environment.yml`. The old model used scikit-learn 0.23.2 and could not
+be loaded by the upgraded version. Its forest had 10 trees; the new model uses
+the current `RandomForestClassifier` default of 100 trees. Retraining changes
+the model and its predicted probabilities: the two regression examples changed
+from `[0.7, 0.3]` and `[0.2, 0.8]` to `[0.57, 0.43]` and `[0.15, 0.85]`.
+These are observations for the checked-in fixture, not a claim that predictions
+are unchanged or will be identical for every retraining.
+
+The fixture was produced with the following code after activating the test
+environment and starting MongoDB. **Use an isolated test database and working
+directory:** `TestPipelineSeed.setUp()` deletes test collections and drops
+`Backup_database`, and `tearDown()` removes `seed_model.json`.
+
+```python
+import shutil
+import numpy as np
+from emission.tests.analysisTests.modeinferTests.TestPipelineSeed import TestPipelineSeed
+from emission.analysis.classification.inference.mode.seed.pipeline import SAVED_MODEL_FILENAME
+
+np.random.seed(61297777)
+test = TestPipelineSeed("testSaveModelStep")
+test.setUp()
+try:
+    test.testSaveModelStep()
+    shutil.copyfile(SAVED_MODEL_FILENAME, "/path/to/regenerated-seed-model.json")
+finally:
+    test.tearDown()
+```
+
+`setUp()` loads `emission/tests/data/modes.json` and `testModeInferSeedFile`,
+updates timestamps and bus coordinates, and `testSaveModelStep()` builds and
+saves the forest through the existing seed pipeline. The test also adds
+fixture-derived sections for its cleaning checks. Since setup uses the current
+time and generated user IDs, the random seed alone does not guarantee
+byte-for-byte or prediction-identical regeneration. Before replacing the
+fixture, run the legacy pipeline tests and review any changed probabilities.
+
 This is fairly complex and is under active change as we have more projects deploy their own servers with various configurations.
 So I have moved it to the e-mission-server section in the e-mission-docs repo:
 https://github.com/e-mission/e-mission-docs/blob/master/docs/install/deploying_your_own_server_to_production.md

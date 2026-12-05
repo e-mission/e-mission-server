@@ -127,7 +127,7 @@ class TestMetricsInferredSections(unittest.TestCase):
         met_result_ts = metrics.summarize_by_timestamp(self.testUUID,
                                                        arrow.get(2000,1,1).timestamp,
                                                        arrow.get(2001,1,1).timestamp,
-                                                        'm', ['count'], True)
+                                                        'ME', ['count'], True)
         self.assertEqual(list(met_result_ts.keys()), ['aggregate_metrics', 'user_metrics'])
         self.assertEqual(met_result_ts['aggregate_metrics'][0], [])
         self.assertEqual(met_result_ts['user_metrics'][0], [])
