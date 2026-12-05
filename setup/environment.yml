@@ -16,8 +16,8 @@ dependencies:
   - python-dateutil=2.9.0
   - pytz=2026.3.post1
   - requests=2.34.2
-  - scikit-learn>=1.4,<1.9
-  - scipy>=1.13,<1.18
+  - scikit-learn=1.8.0
+  - scipy=1.17.1
   - utm=0.9.0
   - pip:
     - git+https://github.com/e-mission/e-mission-common@0.6.5
