@@ -18,6 +18,7 @@ import emission.net.usercache.abstract_usercache_handler as enuah
 import emission.analysis.plotting.geojson.geojson_feature_converter as gfc
 import emission.storage.timeseries.tcquery as estt
 import emission.core.common as ecc
+import emission.analysis.userinput.matcher as matcher
 
 # Test imports
 import emission.tests.common as etc
@@ -86,12 +87,20 @@ class TestUserInput(unittest.TestCase):
                 self.assertEqual(rt.data["user_input"], et.data["user_input"])
 
             self.assertEqual(rt.data.keys(), et.data.keys())
-            if "inferred_section_summary" in rt.data:
-                self.assertEqual(rt.data["inferred_section_summary"], et.data["inferred_section_summary"])
+            if "inferred_section_summary" in et.data or "ble_sensed_summary" in et.data:
+                ts = esta.TimeSeries.get_time_series(self.testUUID)
+                cleaned_trip = ts.get_entry_from_id("analysis/cleaned_trip", rt.data.cleaned_trip)
+            if "inferred_section_summary" in et.data:
+                inferred_summary = matcher.get_section_summary(
+                    ts, cleaned_trip, "analysis/inferred_section")
+                self.assertTrue(inferred_summary["count"], "Inferred sections were not retained")
+                self.assertEqual(rt.data["inferred_section_summary"], inferred_summary)
+            if "ble_sensed_summary" in et.data:
+                ble_summary = matcher.get_section_summary(
+                    ts, cleaned_trip, "analysis/inferred_section", mode_prop="ble_sensed_mode")
+                self.assertEqual(rt.data["ble_sensed_summary"], ble_summary)
             if "cleaned_section_summary" in et.data:
                 self.assertEqual(rt.data["cleaned_section_summary"], et.data["cleaned_section_summary"])
-            if 'ble_sensed_summary' in et.data:
-                self.assertEqual(rt.data["ble_sensed_summary"], et.data["ble_sensed_summary"])
             logging.debug(20 * "=")
 
     def compare_section_result(self, result, expect):

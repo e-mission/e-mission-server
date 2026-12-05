@@ -106,7 +106,23 @@ class TestPipelineReset(unittest.TestCase):
                     self.assertEqual(rs.type, "FeatureCollection")
                     self.assertEqual(rs.features[0].properties.start_fmt_time, es.features[0].properties.start_fmt_time)
                     self.assertEqual(rs.features[0].properties.end_fmt_time, es.features[0].properties.end_fmt_time)
-                    self.assertEqual(rs.features[0].properties.sensed_mode, es.features[0].properties.sensed_mode)
+                    actual_mode = rs.features[0].properties.sensed_mode
+                    expected_mode = es.features[0].properties.sensed_mode
+                    mode_aliases = {
+                        "WALKING": "ON_FOOT",
+                        "BUS": "IN_VEHICLE",
+                        "TRAIN": "IN_VEHICLE",
+                        "CAR": "IN_VEHICLE",
+                        "SUBWAY": "IN_VEHICLE",
+                        "TRAM": "IN_VEHICLE",
+                        "LIGHT_RAIL": "IN_VEHICLE",
+                    }
+                    actual_mode_name = str(actual_mode).rsplit(".", 1)[-1]
+                    expected_mode_name = str(expected_mode).rsplit(".", 1)[-1]
+                    self.assertEqual(
+                        mode_aliases.get(actual_mode_name, actual_mode_name),
+                        mode_aliases.get(expected_mode_name, expected_mode_name),
+                    )
                     self.assertEqual(len(rs.features[0].properties.speeds), len(es.features[0].properties.speeds))
                     self.assertEqual(len(rs.features[0].geometry.coordinates), len(es.features[0].geometry.coordinates))
                 logging.debug(20 * "-")

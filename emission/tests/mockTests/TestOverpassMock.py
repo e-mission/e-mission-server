@@ -1,5 +1,10 @@
 import unittest
 import uuid
+import hashlib
+import gzip
+import json
+from pathlib import Path
+import tempfile
 from datetime import datetime, timedelta, timezone
 from unittest.mock import ANY, Mock, call, patch
 
@@ -9,6 +14,7 @@ import emission.core.wrapper.modeprediction as modeprediction
 import emission.net.ext_service.transit_matching.match_stops as match_stops
 import emission.tests.common as etc
 from emission.tests.overpass_mock import OverpassMock
+from emission.individual_tests.regenerate_overpass_cache import OverpassClient, DEFAULT_OVERPASS_URL, regenerate
 
 
 class TestOverpassMock(unittest.TestCase):
@@ -101,6 +107,159 @@ class TestOverpassMock(unittest.TestCase):
                     mock.get(url)
         self.assertEqual(OverpassMock.call_count, 0)
         self.assertEqual(OverpassMock.status_count, 0)
+
+    def test_cached_response_preserves_retry_and_rejects_missing_query(self):
+        query = '[out:json];node(1,2,3,4);out;'
+        query_hash = hashlib.md5(query.encode()).hexdigest()
+        elements = [{"type": "node", "id": 123}]
+        mock = OverpassMock(None, "https://overpass.example/", use_cached_responses=True)
+        with patch.object(OverpassMock, "failure_calls", {1}), \
+                patch("emission.tests.overpass_mock.cached_responses", return_value={query_hash: elements}):
+            self.assertEqual(mock.post(mock.base_url + "api/interpreter", data=query).status_code, 429)
+            self.assertEqual(mock.get(mock.base_url + "api/status").status_code, 200)
+            response = mock.post(mock.base_url + "api/interpreter", data=query)
+            self.assertEqual(response.json()["elements"], elements)
+            self.assertEqual(OverpassMock.retry_count, 1)
+            with self.assertRaisesRegex(AssertionError, "Missing Overpass fixture response"):
+                mock.post(mock.base_url + "api/interpreter", data=query.replace("1,2,3,4", "5,6,7,8"))
+
+    def test_cached_response_requires_exact_undated_query(self):
+        query = '[out:json];node(1,2,3,4);out;'
+        query_hash = hashlib.md5(query.encode()).hexdigest()
+        mock = OverpassMock(None, match_stops.url, use_cached_responses=True)
+        responses = {query_hash: [{"type": "node", "id": 123}]}
+        with patch.object(OverpassMock, "failure_calls", set()), \
+                patch("emission.tests.overpass_mock.cached_responses", return_value=responses):
+            response = mock.post(mock.base_url + "api/interpreter", data=query)
+            with self.assertRaisesRegex(AssertionError, "Missing Overpass fixture"):
+                mock.post(mock.base_url + "api/interpreter", data=query.replace("1,2,3,4", "5,6,7,8"))
+            with self.assertRaisesRegex(AssertionError, "must be undated"):
+                mock.post(mock.base_url + "api/interpreter", data=query.replace("[out:json]", '[out:json][date:"2024-01-02T03:04:05Z"]'))
+        self.assertEqual(response.json()["elements"], [{"type": "node", "id": 123}])
+
+    def test_missing_fixture_is_reported_even_if_inference_catches_it(self):
+        query = '[out:json];node(1,2,3,4);out;'
+        with patch.dict("os.environ", {"OVERPASS_MOCK": "true"}), \
+                patch.object(OverpassMock, "failure_calls", set()), \
+                patch("emission.tests.overpass_mock.cached_responses", return_value={}):
+            with self.assertRaisesRegex(AssertionError, "Missing Overpass fixture responses"):
+                with etc.overpassMocks(use_cached_responses=True):
+                    try:
+                        match_stops.requests.post(match_stops.url + "api/interpreter", data=query)
+                    except AssertionError:
+                        pass
+
+    def test_regeneration_records_undated_queries_and_refuses_failed_capture(self):
+        query = '[out:json];node(1,2,3,4);out;'
+        elements = [{"type": "node", "id": 123}]
+        response = Mock(status_code=200)
+        response.json.return_value = {"elements": elements}
+
+        def run_suite(suite):
+            self.assertEqual(match_stops.url, "https://osm.example/custom/")
+            match_stops.requests.post(match_stops.url + "api/interpreter", data=query)
+            match_stops.requests.post(match_stops.url + "api/interpreter", data=query)
+            return Mock(errors=[], failures=[], skipped=[])
+
+        with tempfile.TemporaryDirectory() as temp, \
+                patch.object(OverpassClient, "query", return_value=response) as capture, \
+                patch("unittest.TextTestRunner.run", side_effect=run_suite):
+            output = Path(temp) / "cache"
+            regenerate(output, [], "https://osm.example/custom")
+            capture.assert_called_once_with(query)
+            with gzip.open(next(output.glob("*.json.gz")), "rt") as cached:
+                self.assertEqual(json.load(cached), {
+                    hashlib.md5(query.encode()).hexdigest(): elements})
+            response.json.return_value = {"remark": "query timed out", "elements": []}
+            with self.assertRaisesRegex(ValueError, "query timed out"):
+                regenerate(Path(temp) / "failed-cache", [], "https://osm.example/custom")
+            self.assertFalse((Path(temp) / "failed-cache").exists())
+
+    def test_regeneration_writes_partial_capture_on_assertion_failures(self):
+        query = '[out:json];node(1,2,3,4);out;'
+        response = Mock(status_code=200)
+        response.json.return_value = {"elements": []}
+
+        def run_suite(suite):
+            match_stops.requests.post(match_stops.url + "api/interpreter", data=query)
+            return Mock(errors=[], failures=[("test", "mismatched result")], skipped=[])
+
+        with tempfile.TemporaryDirectory() as temp, \
+                patch.object(OverpassClient, "query", return_value=response), \
+                patch("unittest.TextTestRunner.run", side_effect=run_suite):
+            output = Path(temp) / "cache"
+            with self.assertRaisesRegex(RuntimeError, "may be incomplete"):
+                regenerate(output, [])
+            with gzip.open(next(output.glob("*.json.gz")), "rt") as cached:
+                self.assertEqual(json.load(cached), {hashlib.md5(query.encode()).hexdigest(): []})
+
+    def test_regeneration_rejects_dated_queries_before_requesting(self):
+        query = '[out:json][date:"2024-01-02T03:04:05Z"];node(1,2,3,4);out;'
+
+        def run_suite(suite):
+            match_stops.requests.post(match_stops.url + "api/interpreter", data=query)
+
+        with tempfile.TemporaryDirectory() as temp, \
+                patch.object(OverpassClient, "query") as request, \
+                patch("unittest.TextTestRunner.run", side_effect=run_suite):
+            output = Path(temp) / "cache"
+            with self.assertRaisesRegex(ValueError, "must be undated"):
+                regenerate(output, [])
+            request.assert_not_called()
+            self.assertFalse(output.exists())
+
+    def test_overpass_waits_for_slots_and_honors_rate_limits(self):
+        requests = Mock()
+        requests.get.side_effect = [
+            Mock(text="0 slots available now.\nSlot available after: date in 2 seconds."),
+            Mock(text="2 slots available now."),
+        ]
+        success = Mock(status_code=200)
+        requests.post.side_effect = [
+            Mock(status_code=429, headers={"Retry-After": "45"}),
+            Mock(status_code=503, headers={}),
+            success,
+        ]
+        with patch("emission.individual_tests.regenerate_overpass_cache.time.sleep") as sleep:
+            response = OverpassClient(requests, DEFAULT_OVERPASS_URL).query("undated query")
+        self.assertIs(response, success)
+        self.assertEqual(sleep.call_args_list, [call(3), call(45), call(30)])
+        self.assertEqual(requests.get.call_args.args[0], DEFAULT_OVERPASS_URL + "api/status")
+        self.assertEqual(requests.post.call_args.args[0], DEFAULT_OVERPASS_URL + "api/interpreter")
+        self.assertEqual(requests.post.call_args.kwargs["data"], "undated query")
+
+    def test_overpass_retries_are_bounded(self):
+        requests = Mock()
+        requests.get.return_value = Mock(text="1 slot available now.")
+        requests.post.return_value = Mock(status_code=429, headers={})
+        with patch("emission.individual_tests.regenerate_overpass_cache.time.sleep") as sleep:
+            response = OverpassClient(requests, DEFAULT_OVERPASS_URL).query("undated query")
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(requests.post.call_count, 6)
+        self.assertEqual(sleep.call_args_list, [call(15), call(30), call(60), call(120), call(240)])
+
+    def test_overpass_honors_http_date_and_rejects_unknown_status(self):
+        requests = Mock()
+        requests.get.return_value = Mock(text="1 slot available now.")
+        requests.post.side_effect = [
+            Mock(status_code=429, headers={"Retry-After": "Tue, 02 Jan 2024 03:05:05 GMT"}),
+            Mock(status_code=200),
+        ]
+        with patch("emission.individual_tests.regenerate_overpass_cache.datetime") as clock, \
+                patch("emission.individual_tests.regenerate_overpass_cache.time.sleep") as sleep:
+            clock.now.return_value = datetime(2024, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+            OverpassClient(requests, DEFAULT_OVERPASS_URL).query("undated query")
+        sleep.assert_called_once_with(60)
+        requests.post.reset_mock()
+        requests.get.return_value.text = "Service unavailable"
+        with self.assertRaisesRegex(RuntimeError, "Unable to determine Overpass slot availability"):
+            OverpassClient(requests, DEFAULT_OVERPASS_URL).query("undated query")
+        requests.post.assert_not_called()
+
+    def test_overpass_rejects_invalid_base_urls(self):
+        for url in ("", "ftp://example.com", "https://example.com/?key=secret", "https://example.com/#fragment"):
+            with self.subTest(url=url), self.assertRaisesRegex(ValueError, "Overpass URL"):
+                OverpassClient(Mock(), url)
 
     def test_successful_stops_populate_bus_prediction(self):
         with patch.object(OverpassMock, "failure_calls", set()), \
