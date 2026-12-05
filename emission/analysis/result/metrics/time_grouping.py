@@ -1,6 +1,7 @@
 from builtins import range
 from builtins import *
 import enum
+import re
 import pandas as pd
 import numpy as np
 import arrow as arrow
@@ -19,6 +20,14 @@ import emission.core.wrapper.modeprediction as ecwmp
 import emission.core.wrapper.localdate as ecwl
 
 import emission.analysis.config as eac
+
+def _pandas_frequency(freq):
+    match = re.fullmatch(r"(\d*)(BM|BQ|BY|BA|M|Q|Y|A)(-[A-Za-z]{3})?", freq, re.IGNORECASE)
+    if not match:
+        return freq
+    aliases = {"M": "ME", "BM": "BME", "Q": "QE", "BQ": "BQE",
+               "Y": "YE", "A": "YE", "BY": "BYE", "BA": "BYE"}
+    return match.group(1) + aliases[match.group(2).upper()] + (match.group(3) or "").upper()
 
 def group_by_timestamp(user_id, start_ts, end_ts, freq, summary_fn_list):
     """
@@ -51,7 +60,7 @@ def group_by_timestamp(user_id, start_ts, end_ts, freq, summary_fn_list):
     secs_to_nanos = lambda x: x * 10 ** 9
     section_df['start_dt'] = pd.to_datetime(secs_to_nanos(section_df.start_ts))
     adjusted_df = adjust_for_user_inputs_if_needed(section_df)
-    time_grouped_df = adjusted_df.groupby(pd.Grouper(freq=freq, key='start_dt'))
+    time_grouped_df = adjusted_df.groupby(pd.Grouper(freq=_pandas_frequency(freq), key='start_dt'))
     return {
         "last_ts_processed": adjusted_df.iloc[-1].start_ts,
         "result": [grouped_to_summary(time_grouped_df, timestamp_fill_times, summary_fn)
@@ -134,7 +143,7 @@ def adjust_for_user_inputs_if_needed(section_df):
             # the concat will end up with additional rows
             # see TestMetricsConfirmedTripsPandas.testPandasConcatModeConfirm
             adjusted_df.reset_index(inplace=True)
-            dummy_col = pd.Series([np.NaN] * len(adjusted_df), name="mode_confirm")
+            dummy_col = pd.Series([np.nan] * len(adjusted_df), name="mode_confirm")
             adjusted_df = pd.concat([adjusted_df, dummy_col],
                 axis = 1, copy=True)
         # pandas ignores NaN entries while grouping
