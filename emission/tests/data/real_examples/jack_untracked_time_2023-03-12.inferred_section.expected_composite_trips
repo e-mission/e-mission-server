@@ -91,13 +91,13 @@
             },
             "inferred_section_summary": {
                 "distance": {
-                    "BUS": 291529.0171651621
+                    "UNKNOWN": 291529.0171651621
                 },
                 "duration": {
-                    "BUS": 8604.69083404541
+                    "UNKNOWN": 8604.69083404541
                 },
                 "count": {
-                    "BUS": 1
+                    "UNKNOWN": 1
                 }
             },
             "cleaned_section_summary": {
@@ -5808,11 +5808,11 @@
                         },
                         "duration": 8604.69083404541,
                         "distance": 291529.0171651621,
-                        "sensed_mode": 3,
+                        "sensed_mode": 0,
                         "cleaned_section": {
                             "$oid": "649288d8c1bda5e8e4555c76"
                         },
-                        "sensed_mode_str": "BUS"
+                        "sensed_mode_str": "UNKNOWN"
                     }
                 }
             ]
@@ -5910,13 +5910,13 @@
             },
             "inferred_section_summary": {
                 "distance": {
-                    "BUS": 192292.6194098783
+                    "UNKNOWN": 192292.6194098783
                 },
                 "duration": {
-                    "BUS": 8895.362483739853
+                    "UNKNOWN": 8895.362483739853
                 },
                 "count": {
-                    "BUS": 1
+                    "UNKNOWN": 1
                 }
             },
             "cleaned_section_summary": {
@@ -11865,11 +11865,11 @@
                         },
                         "duration": 8895.362483739853,
                         "distance": 192292.6194098783,
-                        "sensed_mode": 3,
+                        "sensed_mode": 0,
                         "cleaned_section": {
                             "$oid": "649288d9c1bda5e8e4555d98"
                         },
-                        "sensed_mode_str": "BUS"
+                        "sensed_mode_str": "UNKNOWN"
                     }
                 }
             ]
@@ -12207,13 +12207,13 @@
             },
             "inferred_section_summary": {
                 "distance": {
-                    "BUS": 5365.3076466935945
+                    "UNKNOWN": 5365.3076466935945
                 },
                 "duration": {
-                    "BUS": 788.0030000209808
+                    "UNKNOWN": 788.0030000209808
                 },
                 "count": {
-                    "BUS": 1
+                    "UNKNOWN": 1
                 }
             },
             "cleaned_section_summary": {
@@ -14039,11 +14039,11 @@
                         },
                         "duration": 788.0030000209808,
                         "distance": 5365.3076466935945,
-                        "sensed_mode": 3,
+                        "sensed_mode": 0,
                         "cleaned_section": {
                             "$oid": "649288d9c1bda5e8e4555ec5"
                         },
-                        "sensed_mode_str": "BUS"
+                        "sensed_mode_str": "UNKNOWN"
                     }
                 }
             ]
