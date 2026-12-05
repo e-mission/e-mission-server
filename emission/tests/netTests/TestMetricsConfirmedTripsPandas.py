@@ -12,13 +12,25 @@ import emission.core.wrapper.trip as ecwt
 import emission.core.wrapper.entry as ecwe
 
 import emission.analysis.result.metrics.simple_metrics as earms
+import emission.analysis.result.metrics.time_grouping as earmt
 
 class TestMetricsConfirmedTripsPandas(unittest.TestCase):
+
+    def test_legacy_calendar_frequencies_preserve_end_boundaries(self):
+        frame = pd.DataFrame({"start_dt": pd.to_datetime(["2024-01-15", "2024-02-15", "2024-04-15"])})
+        for freq, expected in (
+            ("m", ["2024-01-31", "2024-02-29", "2024-03-31", "2024-04-30"]),
+            ("Q-DEC", ["2024-03-31", "2024-06-30"]),
+            ("y", ["2024-12-31"]),
+        ):
+            with self.subTest(freq=freq):
+                counts = frame.groupby(pd.Grouper(key="start_dt", freq=earmt._pandas_frequency(freq))).size()
+                self.assertEqual(list(counts.index.strftime("%Y-%m-%d")), expected)
 
     # Pandas currently ignores NaN entries in groupby
     def testPandasNaNHandlingAndWorkaround(self):
         test_df = pd.DataFrame({"id": [1,2,3,4,5,6],
-            "mode_confirm": ["walk", "bike", "bike", "walk", np.NaN, np.NaN]})
+            "mode_confirm": ["walk", "bike", "bike", "walk", np.nan, np.nan]})
 
         # Current pandas behavior ignores NaN
         orig_grouping = test_df.groupby("mode_confirm").groups
@@ -39,7 +51,7 @@ class TestMetricsConfirmedTripsPandas(unittest.TestCase):
         expanded_test_df = esdt.expand_userinputs(test_df)
         self.assertNotIn("mode_confirm", expanded_test_df.columns)
 
-        dummy_col = pd.Series([np.NaN] * len(expanded_test_df), name="mode_confirm")
+        dummy_col = pd.Series([np.nan] * len(expanded_test_df), name="mode_confirm")
         logging.debug("Created new dummy column %s with length %s" % (dummy_col, len(dummy_col)))
         self.assertEqual(len(dummy_col), len(expanded_test_df))
 

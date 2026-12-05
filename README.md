@@ -203,6 +203,24 @@ bower.
 
 ## Deployment: ##
 ----------
+### Upgrading legacy mode inference models
+
+The pandas 3 environment uses scikit-learn 1.8.0. Legacy `seed_model.json`
+files serialized with older scikit-learn versions may not load; serialized
+models are not guaranteed to be compatible across versions. Deployments using
+the legacy random-forest inference pipeline should back up their existing model
+and retrain it with their own labeled data in the upgraded environment before
+enabling that pipeline. With the appropriate MongoDB and configuration in place,
+run `./e-mission-py.bash bin/analysis/create_static_model.py` from the repository
+root. This overwrites `seed_model.json`; validate the resulting predictions before
+deployment. The script uses the legacy Stage_Sections and backup training data.
+If suitable training data is unavailable, retain the previous environment until
+a compatible model can be produced.
+
+The bundled seed is regenerated from test data and is not a substitute for a
+production-trained model. `bin/deploy/model_copy.py` overwrites `seed_model.json`
+with that test seed and should not be run over a production model.
+
 This is fairly complex and is under active change as we have more projects deploy their own servers with various configurations.
 So I have moved it to the e-mission-server section in the e-mission-docs repo:
 https://github.com/e-mission/e-mission-docs/blob/master/docs/install/deploying_your_own_server_to_production.md
