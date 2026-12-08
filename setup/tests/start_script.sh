@@ -1,18 +1,7 @@
-# Run the tests in the docker environment
-# Using an automated install 
-cd /src/e-mission-server
+#!/bin/bash
+set -e
 
-#set database URL using environment variable
-echo ${DB_HOST}
-
-echo "Setting up conda..."
-source setup/setup_conda.sh
-
-echo "Setting up the test environment..."
-source setup/setup_tests.sh
-
-echo "Running tests..."
-source setup/activate_tests.sh
+cd /usr/src/app
+echo "${DB_HOST:-}"
+source setup/activate.sh
 ./runAllTests.sh
-# We don't need to teardown the tests in the docker version since we only install in the docker container
-# source setup/teardown_tests.sh

@@ -21,7 +21,7 @@ echo "Setting up the test environment..."
 source setup/setup_tests.sh
 
 echo "Activating test environment..."
-source setup/activate_tests.sh
+source setup/activate.sh
 
 echo "Running test target: $TEST_TARGET"
 PYTHONPATH=. python -m unittest "$TEST_TARGET"

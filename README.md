@@ -138,6 +138,12 @@ Some examples of how to retrieve and experiment with loaded/analysed data are in
 
 ### Running unit tests ###
 
+The production Docker image excludes test modules and fixtures. The test image
+extends the production image with the test modules and fixtures. Compose builds
+both images before running the suite:
+
+        $ docker compose -f setup/docker-compose.tests.yml up --exit-code-from web-server
+
 1. Make sure that the anaconda python is in your path
 
         $ which python
