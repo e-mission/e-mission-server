@@ -39,6 +39,14 @@ Additional documentation has been moved to its own repository [e-mission-docs](h
 - If you just want to run the server, you can use [our docker image](https://github.com/e-mission/e-mission-docker).
 - Alternatively, you can follow the [manual installation instructions](https://e-mission.readthedocs.io/en/latest/install/manual_install.html) to pull from the repo to the server, change the config files slightly and just not change any code.
 
+The production image installs `curl` temporarily to download Miniforge and
+`git` to install dependencies from Git repositories; both are removed after
+setup. `wget` is not used by the image build or test suite. The test image
+inherits the installed environment and does not reinstall these tools.
+For federation scripts such as `bin/monitor/reset_invalid_pipeline_states.py`,
+set `PROD_LIST` to a comma-separated list of deployments; otherwise
+`bin/federation.py` requires `git` to clone the deployment configurations.
+
 ## Development: ##
 -------------------
 In order to test out changes to the webapp, you should make the changes locally, test them and then push the tested changes to a repository. Note that if the changes are to the server code, you need to restart the server after making changes.

@@ -34,3 +34,16 @@ jobs:
 
     - name: Run the tests using docker-compose
       run: docker compose -f setup/docker-compose.tests.yml up --exit-code-from web-server
+
+    - name: Check production image excludes build tools
+      run: |
+        docker run --rm --entrypoint /bin/bash e-mission/server-base:local -c '
+          set -e
+          source setup/activate.sh
+          for tool in curl wget git; do
+            if command -v "$tool"; then
+              echo "Unexpected build tool in production image: $tool" >&2
+              exit 1
+            fi
+          done
+        '

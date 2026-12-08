@@ -7,33 +7,16 @@ LABEL org.opencontainers.image.source=https://github.com/e-mission/e-mission-ser
 
 WORKDIR /usr/src/app
 
-RUN apt-get -y -qq update
-RUN apt-get install -y -qq curl
-RUN apt-get install -y -qq wget
-RUN apt-get install -y -qq git
-
-# install nano and vim for editing
-# RUN apt-get -y install nano vim
-
-# install jq to parse json within bash scripts
-RUN apt-get install -y jq
-
-# Upgrade to resolve KEVs
-# TODO: Switch to more recent LTS
-# we are currently on jammy (22.04)
-# most recent LTS is numbat (24.04)
-RUN apt-get -y upgrade
-
-# cleanup
-RUN apt-get -y remove --purge build-essential
-RUN apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
-
 COPY . .
 
-RUN chmod u+x ./.docker/setup_config.sh
-
-# # This clone puts the server code into the image, not the container
-RUN bash -c "./.docker/setup_config.sh"
+RUN apt-get -y -qq update \
+    && apt-get install -y -qq ca-certificates curl git jq \
+    && apt-get -y upgrade \
+    && bash ./.docker/setup_config.sh \
+    && apt-get -y remove --purge build-essential curl git \
+    && apt-get -y autoremove --purge \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 # #declare environment variables
 ENV DB_HOST='db'
