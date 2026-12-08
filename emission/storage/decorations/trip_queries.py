@@ -365,7 +365,7 @@ def expand_finallabels(labeled_ct):
     # inserted because the index is specified manually
     # then if they have high confidence entries, we will end up with
     # duplicated entries for N/A and the yellow labels
-    user_input_only.dropna('index', how="all", inplace=True)
+    user_input_only.dropna(axis='index', how="all", inplace=True)
     logging.debug("user_input_only %s" % user_input_only.head())
 
     # see testExpandFinalLabelsPandasFunctionsNestedPostFilter for a step by step
@@ -384,7 +384,7 @@ def expand_finallabels(labeled_ct):
     high_confidence_no_userinput_df = labeled_ct[
         (labeled_ct.user_input == {}) & (expectation_expansion.to_label == False)
     ]
-    high_confidence_no_userinput_df.dropna('index', how="all", inplace=True)
+    high_confidence_no_userinput_df.dropna(axis='index', how="all", inplace=True)
     if len(high_confidence_no_userinput_df) > 0:
         high_confidence_inferred_labels = high_confidence_no_userinput_df.inferred_labels
         high_confidence_max_p_inferred_labels = high_confidence_inferred_labels.apply(get_max_prob_label)

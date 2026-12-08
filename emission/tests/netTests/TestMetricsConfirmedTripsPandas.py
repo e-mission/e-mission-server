@@ -18,7 +18,7 @@ class TestMetricsConfirmedTripsPandas(unittest.TestCase):
     # Pandas currently ignores NaN entries in groupby
     def testPandasNaNHandlingAndWorkaround(self):
         test_df = pd.DataFrame({"id": [1,2,3,4,5,6],
-            "mode_confirm": ["walk", "bike", "bike", "walk", np.NaN, np.NaN]})
+            "mode_confirm": ["walk", "bike", "bike", "walk", np.nan, np.nan]})
 
         # Current pandas behavior ignores NaN
         orig_grouping = test_df.groupby("mode_confirm").groups
@@ -39,7 +39,7 @@ class TestMetricsConfirmedTripsPandas(unittest.TestCase):
         expanded_test_df = esdt.expand_userinputs(test_df)
         self.assertNotIn("mode_confirm", expanded_test_df.columns)
 
-        dummy_col = pd.Series([np.NaN] * len(expanded_test_df), name="mode_confirm")
+        dummy_col = pd.Series([np.nan] * len(expanded_test_df), name="mode_confirm")
         logging.debug("Created new dummy column %s with length %s" % (dummy_col, len(dummy_col)))
         self.assertEqual(len(dummy_col), len(expanded_test_df))
 
