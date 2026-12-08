@@ -11,7 +11,7 @@ echo "Setting up the test environment..."
 source setup/setup_tests.sh
 
 echo "Running tests..."
-source setup/activate_tests.sh
+source setup/activate.sh
 
 echo "Adding permissions for the runIntegrationTests.sh script"
 chmod +x runIntegrationTests.sh

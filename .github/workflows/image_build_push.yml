@@ -34,10 +34,20 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
-    - name: Build and push server image
+    - name: Build and push server base image
       uses: docker/build-push-action@v7
       with:
         context: .
         platforms: linux/amd64,linux/arm64/v8
         push: true
         tags: ghcr.io/e-mission/e-mission-server:${{ github.event.release.tag_name }}
+
+    - name: Build and push server test image
+      uses: docker/build-push-action@v7
+      with:
+        context: .
+        file: Dockerfile.test
+        build-contexts: server-base=docker-image://ghcr.io/e-mission/e-mission-server:${{ github.event.release.tag_name }}
+        platforms: linux/amd64,linux/arm64/v8
+        push: true
+        tags: ghcr.io/e-mission/e-mission-server:${{ github.event.release.tag_name }}-test

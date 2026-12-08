@@ -63,7 +63,7 @@ jobs:
     - name: Switch to emission and run the tests
       shell: bash -l {0}
       run: |
-        source setup/activate_tests.sh
+        source setup/activate.sh
         conda --version
         ./runAllTests.sh
 
@@ -71,4 +71,4 @@ jobs:
       shell: bash -l {0}
       run: |
         source setup/activate_conda.sh
-        source setup/teardown_tests.sh
+        source setup/teardown.sh

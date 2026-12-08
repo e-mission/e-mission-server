@@ -1,0 +1,13 @@
+# server-base is built from Dockerfile; see setup/docker-compose.tests.yml.
+FROM server-base
+
+WORKDIR /usr/src/app
+COPY . .
+
+RUN /bin/bash -c "source setup/activate.sh && python bin/deploy/push_conf.py && python bin/deploy/model_copy.py"
+
+ENV DB_HOST=db
+ENV WEB_SERVER_HOST=0.0.0.0
+ENV STUDY_CONFIG=stage-program
+
+CMD ["/bin/bash", "setup/tests/start_script.sh"]
