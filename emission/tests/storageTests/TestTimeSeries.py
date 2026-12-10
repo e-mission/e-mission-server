@@ -5,6 +5,7 @@ import datetime as pydt
 import logging
 import json
 import pymongo
+from unittest.mock import patch
 
 # Our imports
 import emission.core.get_database as edb
@@ -12,6 +13,7 @@ import emission.storage.timeseries.timequery as estt
 import emission.storage.timeseries.tcquery as esttc
 import emission.storage.timeseries.abstract_timeseries as esta
 import emission.storage.timeseries.aggregate_timeseries as estag
+import emission.storage.timeseries.builtin_timeseries as estb
 
 import emission.core.wrapper.localdate as ecwl
 import emission.core.wrapper.entry as ecwe
@@ -69,6 +71,15 @@ class TestTimeSeries(unittest.TestCase):
         self.assertEqual(len(df), 327)
         logging.debug("df.columns = %s" % df.columns)
         self.assertEqual(len(df.columns), 21)
+
+    def testGetDataDfOnlyUsesNumericDedupColumns(self):
+        entries = [
+            {"numeric": 1, "string": "first", "metadata_write_ts": 1},
+            {"numeric": 1, "string": "second", "metadata_write_ts": 1},
+        ]
+        with patch.object(ecwe.Entry, "get_dedup_list", return_value=["numeric", "string"]):
+            df = estb.BuiltinTimeSeries.to_data_df("test", entries, map_fn=lambda entry: entry)
+        self.assertEqual(len(df), 1)
 
     def testExtraQueries(self):
         ts = esta.TimeSeries.get_time_series(self.testUUID)
